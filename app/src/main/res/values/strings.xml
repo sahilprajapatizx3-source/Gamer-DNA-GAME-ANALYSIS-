@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Gamer DNA</string>
+    <string name="brand_wordmark">GAMER DNA</string>
+    <string name="brand_tagline">Free Fire MAX Esports Development Platform</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_journey">30-Day</string>
+    <string name="nav_leaderboard">Ranks</string>
+    <string name="nav_clips">Clips</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="auth_subtitle">Track verified gameplay, master the 30-day esports path, showcase highlight clips, and build your pro portfolio.</string>
+    <string name="verification_disclaimer">All official stats, XP, and certificates require admin verification of player-submitted match evidence. GAMER DNA does not claim official tournament qualification or guaranteed esports selection.</string>
+</resources>

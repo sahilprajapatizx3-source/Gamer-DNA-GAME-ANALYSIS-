@@ -1,0 +1,497 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'sahilespofficial91@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+        'userId', 'playerName', 'freeFireUid', 'bio', 'avatarData', 'bannerData',
+        'profilePublic', 'uidVisible', 'totalEliminations', 'totalMatches', 'totalWins',
+        'highestSingleMatchElims', 'kdRatio', 'winRate', 'consistencyScore',
+        'weeklyImprovement', 'monthlyImprovement', 'performanceScore', 'performanceRank',
+        'level', 'totalXp', 'verifiedDaysCount', 'verifiedPlayer', 'eliteBadgeAwarded',
+        'journeyStatus', 'accountStatus', 'badges', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'playerName', 'freeFireUid', 'bio', 'avatarData', 'bannerData',
+        'profilePublic', 'uidVisible', 'totalEliminations', 'totalMatches', 'totalWins',
+        'highestSingleMatchElims', 'kdRatio', 'winRate', 'consistencyScore',
+        'weeklyImprovement', 'monthlyImprovement', 'performanceScore', 'performanceRank',
+        'level', 'totalXp', 'verifiedDaysCount', 'verifiedPlayer', 'eliteBadgeAwarded',
+        'journeyStatus', 'accountStatus', 'badges', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+      data.freeFireUid is string && data.freeFireUid.size() <= 20 &&
+      data.bio is string && data.bio.size() <= 240 &&
+      data.avatarData is string && data.avatarData.size() <= 140000 &&
+      data.bannerData is string && data.bannerData.size() <= 140000 &&
+      data.profilePublic is bool &&
+      data.uidVisible is bool &&
+      data.totalEliminations is int && data.totalEliminations >= 0 && data.totalEliminations <= 1000000 &&
+      data.totalMatches is int && data.totalMatches >= 0 && data.totalMatches <= 1000000 &&
+      data.totalWins is int && data.totalWins >= 0 && data.totalWins <= data.totalMatches &&
+      data.highestSingleMatchElims is int && data.highestSingleMatchElims >= 0 && data.highestSingleMatchElims <= 100 &&
+      data.kdRatio is number && data.kdRatio >= 0 && data.kdRatio <= 200 &&
+      data.winRate is number && data.winRate >= 0 && data.winRate <= 100 &&
+      data.consistencyScore is number && data.consistencyScore >= 0 && data.consistencyScore <= 100 &&
+      data.weeklyImprovement is number && data.weeklyImprovement >= -100 && data.weeklyImprovement <= 500 &&
+      data.monthlyImprovement is number && data.monthlyImprovement >= -100 && data.monthlyImprovement <= 500 &&
+      data.performanceScore is int && data.performanceScore >= 0 && data.performanceScore <= 100000 &&
+      data.performanceRank in ['UNRANKED', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'HEROIC', 'GRANDMASTER', 'APEX_DNA'] &&
+      data.level is int && data.level >= 1 && data.level <= 200 &&
+      data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 1000000 &&
+      data.verifiedDaysCount is int && data.verifiedDaysCount >= 0 && data.verifiedDaysCount <= 30 &&
+      data.verifiedPlayer is bool &&
+      data.eliteBadgeAwarded is bool &&
+      data.journeyStatus in ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] &&
+      data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+      data.badges is list && data.badges.size() <= 20 &&
+      (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() <= 60)) &&
+      data.createdAt is timestamp && data.createdAt <= request.time &&
+      data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isZeroedVerifiedStats(data) {
+      return data.totalEliminations == 0 &&
+        data.totalMatches == 0 &&
+        data.totalWins == 0 &&
+        data.highestSingleMatchElims == 0 &&
+        data.kdRatio == 0 &&
+        data.winRate == 0 &&
+        data.consistencyScore == 0 &&
+        data.weeklyImprovement == 0 &&
+        data.monthlyImprovement == 0 &&
+        data.performanceScore == 0 &&
+        data.performanceRank == 'UNRANKED' &&
+        data.level == 1 &&
+        data.totalXp == 0 &&
+        data.verifiedDaysCount == 0 &&
+        data.verifiedPlayer == false &&
+        data.eliteBadgeAwarded == false &&
+        data.journeyStatus == 'NOT_STARTED' &&
+        data.accountStatus == 'ACTIVE' &&
+        data.badges.size() == 0;
+    }
+
+    function isValidPrivateAccount(data) {
+      return data.keys().hasAll(['userId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.email is string && data.email.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidJourneyMission(data) {
+      return data.keys().hasAll(['dayNumber', 'phase', 'title', 'description', 'xpReward', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['dayNumber', 'phase', 'title', 'description', 'xpReward', 'active', 'updatedAt']) &&
+        data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 30 &&
+        data.phase is string && data.phase.size() >= 2 && data.phase.size() <= 80 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 600 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 5000 &&
+        data.active is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMissionSubmission(data) {
+      return data.keys().hasAll([
+        'userId', 'playerName', 'dayNumber', 'missionTitle', 'xpReward',
+        'proofSummary', 'screenshotData', 'videoLink', 'reportedKills',
+        'reportedMatches', 'reportedWins', 'status', 'reviewerNote',
+        'reviewedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'playerName', 'dayNumber', 'missionTitle', 'xpReward',
+        'proofSummary', 'screenshotData', 'videoLink', 'reportedKills',
+        'reportedMatches', 'reportedWins', 'status', 'reviewerNote',
+        'reviewedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+      data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 30 &&
+      data.missionTitle is string && data.missionTitle.size() >= 2 && data.missionTitle.size() <= 120 &&
+      data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 5000 &&
+      data.proofSummary is string && data.proofSummary.size() >= 5 && data.proofSummary.size() <= 500 &&
+      data.screenshotData is string && data.screenshotData.size() <= 140000 &&
+      data.videoLink is string && data.videoLink.size() <= 500 &&
+      data.reportedKills is int && data.reportedKills >= 0 && data.reportedKills <= 200 &&
+      data.reportedMatches is int && data.reportedMatches >= 0 && data.reportedMatches <= 50 &&
+      data.reportedWins is int && data.reportedWins >= 0 && data.reportedWins <= 50 &&
+      data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+      data.reviewerNote is string && data.reviewerNote.size() <= 300 &&
+      data.reviewedBy is string && data.reviewedBy.size() <= 128 &&
+      data.createdAt is timestamp && data.createdAt <= request.time &&
+      data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPerformanceLog(data) {
+      return data.keys().hasAll([
+        'userId', 'playerName', 'matchMode', 'eliminations', 'deaths',
+        'wonMatch', 'damageDealt', 'placement', 'screenshotData', 'notes',
+        'status', 'reviewerNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'playerName', 'matchMode', 'eliminations', 'deaths',
+        'wonMatch', 'damageDealt', 'placement', 'screenshotData', 'notes',
+        'status', 'reviewerNote', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+      data.matchMode in ['BR_RANKED', 'CS_RANKED', 'CUSTOM_SCRIM', 'TOURNAMENT'] &&
+      data.eliminations is int && data.eliminations >= 0 && data.eliminations <= 100 &&
+      data.deaths is int && data.deaths >= 0 && data.deaths <= 50 &&
+      data.wonMatch is bool &&
+      data.damageDealt is int && data.damageDealt >= 0 && data.damageDealt <= 50000 &&
+      data.placement is int && data.placement >= 1 && data.placement <= 52 &&
+      data.screenshotData is string && data.screenshotData.size() <= 140000 &&
+      data.notes is string && data.notes.size() <= 300 &&
+      data.status in ['PENDING', 'VERIFIED', 'REJECTED'] &&
+      data.reviewerNote is string && data.reviewerNote.size() <= 300 &&
+      data.createdAt is timestamp && data.createdAt <= request.time &&
+      data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGameplayClip(data) {
+      return data.keys().hasAll([
+        'userId', 'playerName', 'title', 'description', 'clipType', 'videoUrl',
+        'thumbnailData', 'eliminations', 'matchMode', 'damageDealt', 'clipPublic',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'playerName', 'title', 'description', 'clipType', 'videoUrl',
+        'thumbnailData', 'eliminations', 'matchMode', 'damageDealt', 'clipPublic',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+      data.description is string && data.description.size() <= 400 &&
+      data.clipType in ['HIGHLIGHT', 'FULL_MATCH', 'CLUTCH', 'TRAINING'] &&
+      data.videoUrl is string && data.videoUrl.size() <= 500 &&
+      data.thumbnailData is string && data.thumbnailData.size() <= 140000 &&
+      data.eliminations is int && data.eliminations >= 0 && data.eliminations <= 100 &&
+      data.matchMode is string && data.matchMode.size() >= 2 && data.matchMode.size() <= 40 &&
+      data.damageDealt is int && data.damageDealt >= 0 && data.damageDealt <= 50000 &&
+      data.clipPublic is bool &&
+      data.createdAt is timestamp && data.createdAt <= request.time &&
+      data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+        'userId', 'playerName', 'freeFireUid', 'certificateCode', 'completionDateLabel',
+        'finalPerformanceScore', 'finalKdRatio', 'verifiedDays', 'issuedBy',
+        'revoked', 'certificatePublic', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'playerName', 'freeFireUid', 'certificateCode', 'completionDateLabel',
+        'finalPerformanceScore', 'finalKdRatio', 'verifiedDays', 'issuedBy',
+        'revoked', 'certificatePublic', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+      data.freeFireUid is string && data.freeFireUid.size() <= 20 &&
+      data.certificateCode is string && data.certificateCode.size() >= 4 && data.certificateCode.size() <= 40 &&
+      data.completionDateLabel is string && data.completionDateLabel.size() >= 4 && data.completionDateLabel.size() <= 40 &&
+      data.finalPerformanceScore is int && data.finalPerformanceScore >= 0 && data.finalPerformanceScore <= 100000 &&
+      data.finalKdRatio is number && data.finalKdRatio >= 0 && data.finalKdRatio <= 200 &&
+      data.verifiedDays is int && data.verifiedDays == 30 &&
+      data.issuedBy is string && data.issuedBy.size() >= 2 && data.issuedBy.size() <= 128 &&
+      data.revoked is bool &&
+      data.certificatePublic is bool &&
+      data.createdAt is timestamp && data.createdAt <= request.time &&
+      data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['userId', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'role', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.role == 'ADMIN' &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Player Profiles (non-PII gaming profile & admin-verified stats)
+    match /players/{playerId} {
+      allow get: if isSignedIn() && isValidId(playerId) && (
+        request.auth.uid == playerId ||
+        existing().profilePublic == true ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.profilePublic == true ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(playerId) &&
+        request.auth.uid == playerId &&
+        isValidPlayerProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        isZeroedVerifiedStats(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(playerId) &&
+        isValidPlayerProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Owner edits profile metadata & privacy only (cannot modify verified stats or badges)
+          (
+            request.auth.uid == playerId &&
+            existing().accountStatus == 'ACTIVE' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerName', 'freeFireUid', 'bio', 'avatarData',
+              'bannerData', 'profilePublic', 'uidVisible', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Authorized Admin updates verified statistics, badges, journey status, or account standing
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalEliminations', 'totalMatches', 'totalWins', 'highestSingleMatchElims',
+              'kdRatio', 'winRate', 'consistencyScore', 'weeklyImprovement', 'monthlyImprovement',
+              'performanceScore', 'performanceRank', 'level', 'totalXp', 'verifiedDaysCount',
+              'verifiedPlayer', 'eliteBadgeAwarded', 'journeyStatus', 'accountStatus',
+              'badges', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(playerId) && isAdmin();
+    }
+
+    // 2. Private User PII Subcollection (strictly owner-only)
+    match /users/{userId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidId(docId) &&
+        request.auth.uid == userId &&
+        isValidPrivateAccount(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidId(docId) &&
+        request.auth.uid == userId &&
+        isValidPrivateAccount(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    // 3. 30-Day Challenge Catalog (admin-managed)
+    match /missions/{missionId} {
+      allow get: if isSignedIn() && isValidId(missionId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(missionId) && isValidJourneyMission(incoming()) && isAdmin();
+      allow update: if isValidId(missionId) && isValidJourneyMission(incoming()) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dayNumber', 'phase', 'title', 'description', 'xpReward', 'active', 'updatedAt']);
+      allow delete: if isValidId(missionId) && isAdmin();
+    }
+
+    // 4. 30-Day Mission Submissions (player proof -> admin verification)
+    match /missionSubmissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(submissionId) &&
+        isValidMissionSubmission(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().reviewerNote == '' &&
+        incoming().reviewedBy == '' &&
+        exists(/databases/$(database)/documents/players/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(submissionId) &&
+        isValidMissionSubmission(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().dayNumber == existing().dayNumber &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Owner resubmits a REJECTED mission (locked once APPROVED)
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'REJECTED' &&
+            incoming().status == 'PENDING' &&
+            incoming().reviewerNote == '' &&
+            incoming().reviewedBy == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'proofSummary', 'screenshotData', 'videoLink',
+              'reportedKills', 'reportedMatches', 'reportedWins',
+              'status', 'reviewerNote', 'reviewedBy', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Admin approves or rejects proof
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewerNote', 'reviewedBy', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(submissionId) && (
+        (existing().userId == request.auth.uid && existing().status != 'APPROVED') ||
+        isAdmin()
+      );
+    }
+
+    // 5. Performance Match Evidence Logs (player proof -> admin verification)
+    match /performanceLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(logId) &&
+        isValidPerformanceLog(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().reviewerNote == '' &&
+        exists(/databases/$(database)/documents/players/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(logId) &&
+        isValidPerformanceLog(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewerNote', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(logId) && (
+        (existing().userId == request.auth.uid && existing().status == 'PENDING') ||
+        isAdmin()
+      );
+    }
+
+    // 6. Gameplay Clips Gallery
+    match /clips/{clipId} {
+      allow get: if isSignedIn() && isValidId(clipId) && (
+        existing().clipPublic == true ||
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.clipPublic == true ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(clipId) &&
+        isValidGameplayClip(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/players/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(clipId) &&
+        isValidGameplayClip(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'clipType', 'videoUrl', 'thumbnailData',
+              'eliminations', 'matchMode', 'damageDealt', 'clipPublic', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clipPublic', 'title', 'description', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(clipId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 7. Esports Journey Certificates (admin-issued only)
+    match /certificates/{certificateId} {
+      allow get: if isSignedIn() && isValidId(certificateId) && (
+        existing().userId == request.auth.uid ||
+        (existing().certificatePublic == true && existing().revoked == false) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(certificateId) &&
+        isValidCertificate(incoming()) &&
+        incoming().userId == certificateId &&
+        isAdmin();
+      allow update: if isValidId(certificateId) &&
+        isValidCertificate(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName', 'freeFireUid', 'completionDateLabel',
+          'finalPerformanceScore', 'finalKdRatio', 'revoked',
+          'certificatePublic', 'updatedAt'
+        ]);
+      allow delete: if isValidId(certificateId) && isAdmin();
+    }
+
+    // 8. Admin Registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isValidAdminRecord(incoming()) && incoming().userId == adminId && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}

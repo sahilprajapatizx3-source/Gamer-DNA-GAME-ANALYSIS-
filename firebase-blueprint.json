@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Individual Free Fire MAX player profile with editable identity settings and admin-verified esports statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID (immutable)" },
+        "playerName": { "type": "string", "description": "In-game player display name" },
+        "freeFireUid": { "type": "string", "description": "Free Fire MAX numeric UID" },
+        "bio": { "type": "string", "description": "Player introduction and playstyle bio" },
+        "avatarData": { "type": "string", "description": "Profile photo URL or compressed base64 JPEG data URI" },
+        "bannerData": { "type": "string", "description": "Custom banner preset or compressed base64 JPEG data URI" },
+        "profilePublic": { "type": "boolean", "description": "Whether profile is publicly viewable and listed on leaderboard" },
+        "uidVisible": { "type": "boolean", "description": "Whether Free Fire MAX UID is shown publicly" },
+        "totalEliminations": { "type": "integer", "description": "Admin-verified total eliminations" },
+        "totalMatches": { "type": "integer", "description": "Admin-verified total matches played" },
+        "totalWins": { "type": "integer", "description": "Admin-verified total wins" },
+        "highestSingleMatchElims": { "type": "integer", "description": "Admin-verified highest single-match eliminations" },
+        "kdRatio": { "type": "number", "description": "Admin-verified K/D ratio" },
+        "winRate": { "type": "number", "description": "Admin-verified win rate percentage" },
+        "consistencyScore": { "type": "number", "description": "Admin-verified match consistency score (0-100)" },
+        "weeklyImprovement": { "type": "number", "description": "Admin-verified weekly improvement percentage" },
+        "monthlyImprovement": { "type": "number", "description": "Admin-verified monthly improvement percentage" },
+        "performanceScore": { "type": "integer", "description": "Composite verified performance rating" },
+        "performanceRank": {
+          "type": "string",
+          "enum": ["UNRANKED", "BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "HEROIC", "GRANDMASTER", "APEX_DNA"],
+          "description": "Official verified rank tier"
+        },
+        "level": { "type": "integer", "description": "Verified player level derived from XP" },
+        "totalXp": { "type": "integer", "description": "Verified total XP earned from approved missions" },
+        "verifiedDaysCount": { "type": "integer", "description": "Count of admin-approved days in 30-day esports journey" },
+        "verifiedPlayer": { "type": "boolean", "description": "Official admin verification badge" },
+        "eliteBadgeAwarded": { "type": "boolean", "description": "Elite badge awarded upon verified 30-day completion" },
+        "journeyStatus": {
+          "type": "string",
+          "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"],
+          "description": "30-day esports journey completion status"
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUSPENDED"],
+          "description": "Account standing managed by administrators"
+        },
+        "badges": { "type": "array", "description": "List of verified achievement badge labels (max 20)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "playerName", "freeFireUid", "bio", "avatarData", "bannerData",
+        "profilePublic", "uidVisible", "totalEliminations", "totalMatches", "totalWins",
+        "highestSingleMatchElims", "kdRatio", "winRate", "consistencyScore",
+        "weeklyImprovement", "monthlyImprovement", "performanceScore", "performanceRank",
+        "level", "totalXp", "verifiedDaysCount", "verifiedPlayer", "eliteBadgeAwarded",
+        "journeyStatus", "accountStatus", "badges", "createdAt", "updatedAt"
+      ]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Isolated PII account record accessible only to the account owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "email": { "type": "string", "description": "Authenticated user email (PII)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "JourneyMission": {
+      "title": "JourneyMission",
+      "description": "Admin-managed 30-day esports training challenge definition.",
+      "type": "object",
+      "properties": {
+        "dayNumber": { "type": "integer", "description": "Day 1 to 30" },
+        "phase": { "type": "string", "description": "Training phase title" },
+        "title": { "type": "string", "description": "Mission title" },
+        "description": { "type": "string", "description": "Detailed mission instructions" },
+        "xpReward": { "type": "integer", "description": "XP reward granted upon verification" },
+        "active": { "type": "boolean", "description": "Whether this mission is active" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["dayNumber", "phase", "title", "description", "xpReward", "active", "updatedAt"]
+    },
+    "MissionSubmission": {
+      "title": "MissionSubmission",
+      "description": "Player proof submission for a 30-day journey mission awaiting admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitting player UID" },
+        "playerName": { "type": "string", "description": "Player display name" },
+        "dayNumber": { "type": "integer", "description": "Mission day number (1-30)" },
+        "missionTitle": { "type": "string", "description": "Mission title snapshot" },
+        "xpReward": { "type": "integer", "description": "Configured XP reward" },
+        "proofSummary": { "type": "string", "description": "Player notes and practice summary" },
+        "screenshotData": { "type": "string", "description": "Compressed base64 JPEG proof screenshot or empty" },
+        "videoLink": { "type": "string", "description": "Gameplay video URL or clip reference" },
+        "reportedKills": { "type": "integer", "description": "Player-reported kills in session" },
+        "reportedMatches": { "type": "integer", "description": "Player-reported matches in session" },
+        "reportedWins": { "type": "integer", "description": "Player-reported wins in session" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "description": "Verification workflow status"
+        },
+        "reviewerNote": { "type": "string", "description": "Admin review feedback" },
+        "reviewedBy": { "type": "string", "description": "Admin UID who reviewed the submission" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "playerName", "dayNumber", "missionTitle", "xpReward",
+        "proofSummary", "screenshotData", "videoLink", "reportedKills",
+        "reportedMatches", "reportedWins", "status", "reviewerNote",
+        "reviewedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "PerformanceLog": {
+      "title": "PerformanceLog",
+      "description": "Submitted match evidence record for verified gameplay performance tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitting player UID" },
+        "playerName": { "type": "string", "description": "Player display name" },
+        "matchMode": {
+          "type": "string",
+          "enum": ["BR_RANKED", "CS_RANKED", "CUSTOM_SCRIM", "TOURNAMENT"],
+          "description": "Free Fire MAX match mode"
+        },
+        "eliminations": { "type": "integer", "description": "Eliminations achieved in match" },
+        "deaths": { "type": "integer", "description": "Deaths in match" },
+        "wonMatch": { "type": "boolean", "description": "Whether the match resulted in a Booyah/Win" },
+        "damageDealt": { "type": "integer", "description": "Total damage dealt" },
+        "placement": { "type": "integer", "description": "Match placement rank" },
+        "screenshotData": { "type": "string", "description": "Scoreboard screenshot proof" },
+        "notes": { "type": "string", "description": "Match review notes" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "VERIFIED", "REJECTED"],
+          "description": "Verification status"
+        },
+        "reviewerNote": { "type": "string", "description": "Admin review feedback" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "playerName", "matchMode", "eliminations", "deaths",
+        "wonMatch", "damageDealt", "placement", "screenshotData", "notes",
+        "status", "reviewerNote", "createdAt", "updatedAt"
+      ]
+    },
+    "GameplayClip": {
+      "title": "GameplayClip",
+      "description": "Uploaded gameplay highlight clip record with match statistics and privacy flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner player UID" },
+        "playerName": { "type": "string", "description": "Owner display name" },
+        "title": { "type": "string", "description": "Clip title" },
+        "description": { "type": "string", "description": "Clip description" },
+        "clipType": {
+          "type": "string",
+          "enum": ["HIGHLIGHT", "FULL_MATCH", "CLUTCH", "TRAINING"],
+          "description": "Category of clip"
+        },
+        "videoUrl": { "type": "string", "description": "Video link or local media reference" },
+        "thumbnailData": { "type": "string", "description": "Compressed base64 JPEG cover or empty" },
+        "eliminations": { "type": "integer", "description": "Eliminations featured in clip" },
+        "matchMode": { "type": "string", "description": "Match mode label" },
+        "damageDealt": { "type": "integer", "description": "Damage dealt in clip match" },
+        "clipPublic": { "type": "boolean", "description": "Whether clip is visible in public gallery" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "playerName", "title", "description", "clipType", "videoUrl",
+        "thumbnailData", "eliminations", "matchMode", "damageDealt", "clipPublic",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "EsportsCertificate": {
+      "title": "EsportsCertificate",
+      "description": "Official admin-issued certificate awarded only after verified 30-day esports journey completion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Recipient player UID" },
+        "playerName": { "type": "string", "description": "Player name printed on certificate" },
+        "freeFireUid": { "type": "string", "description": "Player Free Fire MAX UID" },
+        "certificateCode": { "type": "string", "description": "Unique verification code" },
+        "completionDateLabel": { "type": "string", "description": "Formatted completion date" },
+        "finalPerformanceScore": { "type": "integer", "description": "Verified performance score at completion" },
+        "finalKdRatio": { "type": "number", "description": "Verified K/D ratio at completion" },
+        "verifiedDays": { "type": "integer", "description": "Verified mission days completed (30)" },
+        "issuedBy": { "type": "string", "description": "Authorizing admin identifier" },
+        "revoked": { "type": "boolean", "description": "Whether certificate has been revoked" },
+        "certificatePublic": { "type": "boolean", "description": "Whether certificate is viewable on public portfolio" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "playerName", "freeFireUid", "certificateCode", "completionDateLabel",
+        "finalPerformanceScore", "finalKdRatio", "verifiedDays", "issuedBy",
+        "revoked", "certificatePublic", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator role document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Admin Firebase Auth UID" },
+        "role": { "type": "string", "enum": ["ADMIN"], "description": "Admin role label" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Player esports profiles and admin-verified statistics"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Owner-only PII account details"
+    },
+    "/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/JourneyMission" },
+      "description": "Admin-managed 30-day esports training challenge catalog"
+    },
+    "/missionSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/MissionSubmission" },
+      "description": "Player-submitted 30-day mission proof records awaiting admin verification"
+    },
+    "/performanceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PerformanceLog" },
+      "description": "Player-submitted match evidence records for verified stats tracking"
+    },
+    "/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/GameplayClip" },
+      "description": "Gameplay highlight clips and video gallery"
+    },
+    "/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/EsportsCertificate" },
+      "description": "Admin-verified 30-day Esports Journey certificates"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized administrator registry"
+    }
+  }
+}
